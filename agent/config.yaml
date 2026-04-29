@@ -1,0 +1,9 @@
+server_url: "http://127.0.0.1:8000"
+agent_shared_key: "change-me-agent-key"
+agent_id: ""
+agent_id_path: "agent/agent_id.txt"
+label: "training-agent"
+campaign_id: "default"
+beacon_interval_seconds: 10
+jitter_percent: 20
+request_timeout_seconds: 10

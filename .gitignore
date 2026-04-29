@@ -1,0 +1,11 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Runtime state
+server/*.sqlite3
+agent/agent_id.txt
+logs/

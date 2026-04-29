@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ agent.hostname }} - Authorized C2 Lab</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>{{ agent.hostname }}</h1>
+      <p><code>{{ agent.agent_id }}</code></p>
+    </div>
+    <nav class="top-actions">
+      <a href="/{{ api_query }}">Console</a>
+      <span class="badge">{{ agent.effective_status }}</span>
+    </nav>
+  </header>
+
+  <main>
+    <section class="summary-grid">
+      <div class="metric">
+        <span>Campaign</span>
+        <strong>{{ agent.campaign_id }}</strong>
+      </div>
+      <div class="metric">
+        <span>Last Seen</span>
+        <strong class="metric-text">{{ agent.last_seen }}</strong>
+      </div>
+      <div class="metric">
+        <span>Tasks</span>
+        <strong>{{ tasks|length }}</strong>
+      </div>
+    </section>
+
+    <section class="grid-two">
+      <div class="panel">
+        <div class="panel-heading">
+          <h2>Agent Metadata</h2>
+        </div>
+        <dl class="details">
+          <dt>User</dt><dd>{{ agent.username }}</dd>
+          <dt>OS</dt><dd>{{ agent.os }}</dd>
+          <dt>IP Address</dt><dd>{{ agent.ip_address }}</dd>
+          <dt>Label</dt><dd>{{ agent.label or "" }}</dd>
+          <dt>First Seen</dt><dd>{{ agent.first_seen }}</dd>
+          <dt>Stored Status</dt><dd>{{ agent.status }}</dd>
+        </dl>
+      </div>
+
+      <div class="panel">
+        <div class="panel-heading">
+          <h2>Queue Task</h2>
+        </div>
+        <form method="post" action="/dashboard/tasks{{ api_query }}" class="task-form">
+          <input type="hidden" name="api_key" value="{{ api_key }}">
+          <input type="hidden" name="agent_id" value="{{ agent.agent_id }}">
+          <input type="hidden" name="next_url" value="/agents/{{ agent.agent_id }}">
+          <label>
+            Task
+            <select name="task_type" required>
+              {% for task_type in task_types %}
+              <option value="{{ task_type }}">{{ task_type }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            Echo text
+            <input name="echo_text" value="test" maxlength="200">
+          </label>
+          <label>
+            Sleep seconds
+            <input name="sleep_seconds" type="number" min="1" max="30" value="5">
+          </label>
+          <button type="submit">Queue Task</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>Run Scenario</h2>
+      </div>
+      <form method="post" action="/dashboard/scenarios/run{{ api_query }}" class="filter-form">
+        <input type="hidden" name="api_key" value="{{ api_key }}">
+        <input type="hidden" name="target_mode" value="agent">
+        <input type="hidden" name="agent_id" value="{{ agent.agent_id }}">
+        <label>
+          Scenario
+          <select name="scenario_id" required>
+            {% for scenario in scenarios %}
+            <option value="{{ scenario.scenario_id }}">{{ scenario.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button type="submit">Queue Scenario</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>Task Timeline</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Updated</th>
+              <th>Output</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for task in tasks %}
+            <tr>
+              <td><code>{{ task.task_id }}</code></td>
+              <td>{{ task.task_type }}</td>
+              <td><span class="status status-{{ task.status }}">{{ task.status }}</span></td>
+              <td>{{ task.created_at }}</td>
+              <td>{{ task.updated_at or task.executed_at or task.cancelled_at or "" }}</td>
+              <td><pre>{{ task.output or task.error }}</pre></td>
+              <td>
+                <div class="inline-actions">
+                  {% if task.status == "pending" %}
+                  <form method="post" action="/dashboard/tasks/{{ task.task_id }}/cancel{{ api_query }}">
+                    <input type="hidden" name="api_key" value="{{ api_key }}">
+                    <input type="hidden" name="next_url" value="/agents/{{ agent.agent_id }}">
+                    <button class="small danger" type="submit">Cancel</button>
+                  </form>
+                  {% elif task.status == "failed" %}
+                  <form method="post" action="/dashboard/tasks/{{ task.task_id }}/retry{{ api_query }}">
+                    <input type="hidden" name="api_key" value="{{ api_key }}">
+                    <input type="hidden" name="next_url" value="/agents/{{ agent.agent_id }}">
+                    <button class="small" type="submit">Retry</button>
+                  </form>
+                  {% elif task.status == "completed" %}
+                  <form method="post" action="/dashboard/tasks/{{ task.task_id }}/rerun{{ api_query }}">
+                    <input type="hidden" name="api_key" value="{{ api_key }}">
+                    <input type="hidden" name="next_url" value="/agents/{{ agent.agent_id }}">
+                    <button class="small" type="submit">Run Again</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">No task history for this agent.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>Recent Heartbeats</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Seen At</th><th>Host</th><th>IP</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {% for heartbeat in heartbeats %}
+            <tr>
+              <td>{{ heartbeat.seen_at }}</td>
+              <td>{{ heartbeat.hostname }}</td>
+              <td>{{ heartbeat.ip_address }}</td>
+              <td><span class="status">{{ heartbeat.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">No heartbeat history yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
